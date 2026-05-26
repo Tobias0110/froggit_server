@@ -1,7 +1,8 @@
 # froggit_server
- Server to receive data from froggit weather stations. The data is optionally relaid via MQTT and can be saved to a MYSQL database. Multiple stations can be supported in parallel by one server.
+ Server to receive data from froggit weather stations. The data is optionally relaid via MQTT & APRS and can be saved to a MYSQL database. Multiple stations can be supported in parallel by one server.
 # Configuration
 Rename "EXAMPLE.env" to ".env" and enter settings that fit your system.
+"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" represents the PASSKEY of your weather station and is unique to your device.
 
     DEBUG=false
     # Enable to convert data to usefull units
@@ -38,6 +39,8 @@ Set the IP address and port for the Ecowitt server to point to the froggit_serve
 
 ## Example MQTT message
 
+The MQTT topic will be: MQTT_TOPIC_from_.env/PASSKEY/wx
+
      {
       "PASSKEY": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
       "stationtype": "EasyWeatherPro_V5.1.6",
@@ -71,6 +74,17 @@ Set the IP address and port for the Ecowitt server to point to the froggit_serve
       "metric": 1
     }
 
-## APRS raw messages
+## Example APRS raw messages over MQTT
 
-APRS raw messages are also sent over MQTT. This can be used to feed it directy into a packet radio modem.
+    {
+    "station":"OE3TEC-15",
+    "wx":"@095035h4830.60N/01604.02E_226/003g017t083r000L715P000h41b10288",
+    "parm":":OE3TEC-15:PARM.Rweek,Rmonth,Ryear,Rrate,dewp,UV>10,UV>7,U>5,U>2,U>0,BL",
+    "unit":":OE3TEC-15:UNIT.mm,mm,mm,mm/h,C,OK,OK,OK,OK,OK,YY",
+    "eqns":":OE3TEC-15:EQNS.0,1.57,0,0,1.57,0,0,7.84,0,0,1,0,0,1,-127",
+    "tele":"T#296,0,21,14,0,141,001000",
+    "status":">Github: froggit_server, Froggit HP2000"
+    }
+
+APRS messages sent vie TCP IP to the APRS network are also sent over MQTT as raw packet data. This can be used to feed a packet radio modem.
+The MQTT topic will be: MQTT_TOPIC_from_.env/PASSKEY/aprs
