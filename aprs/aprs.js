@@ -92,27 +92,66 @@ function send_aprs(values, settings, num, dryrun) {
     let status = '>Github: froggit_server, ' + settings.comment;
     mqtt.status = status;
 
+    const tag = '[APRS ' + settings.call + '-' + settings.ssid + ']';
+    const lines = [
+        path_wx + complete_wx,
+        path_tele + parm,
+        path_tele + unit,
+        path_tele + eqns,
+        path_tele + tel_report,
+        path_tele + status
+    ];
+    const ident = 'user ' + settings.call + ' pass ' + settings.pass + ' vers froggit_server 0.6';
+
     let client = new net.Socket();
-    client.connect(settings.port, settings.host, function() {
-        console.log('[APRS] CONNECTED TO: ' + settings.host + ':' + settings.port);
-        let ident = 'user ' + settings.call + ' pass ' + settings.pass + ' vers "froggit_server" \n';
+    let sent = false;
+    let buf = '';
+
+    function sendPackets() {
+        if(sent) return;
+        sent = true;
         if(dryrun == false) {
-        client.write(ident);
-        client.write(path_wx + complete_wx + '\n');
-        client.write(path_tele + parm + '\n');
-        client.write(path_tele + unit + '\n');
-        client.write(path_tele + eqns + '\n');
-        client.write(path_tele + tel_report + '\n');
-        client.write(path_tele + status + '\n');
+            client.write(lines.join('\r\n') + '\r\n');
         }
+        // Graceful close: flushes what we wrote, then sends FIN.
+        // Give the server a moment to process before we hang up.
+        setTimeout(() => client.end(), 3000);
+    }
 
-        client.end();
+    client.setTimeout(30000, () => {
+        console.log(tag + ' TIMEOUT, no complete exchange with ' + settings.host);
         client.destroy();
+    });
 
+    client.connect(Number(settings.port), settings.host, function() {
+        console.log(tag + ' CONNECTED TO: ' + client.remoteAddress + ':' + client.remotePort + ' (' + settings.host + ')');
+        // Login right away; the server reads it before anything else.
+        client.write(ident + '\r\n');
+    });
+
+    client.on('data', function(chunk) {
+        buf += chunk.toString();
+        let idx;
+        while((idx = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, idx).replace(/\r$/, '');
+            buf = buf.slice(idx + 1);
+            console.log(tag + ' SERVER: ' + line);
+            if(/^# logresp /.test(line)) {
+                if(/ verified/.test(line) && !/unverified/.test(line)) sendPackets();
+                else {
+                    console.log(tag + ' LOGIN NOT VERIFIED - server will discard all packets. Check callsign/passcode.');
+                    client.end();
+                }
+            }
+        }
+    });
+
+    client.on('close', function() {
+        if(!sent) console.log(tag + ' connection closed before login was verified, nothing sent');
     });
 
     client.on('error', function(ex) {
-        console.log("[APRS] ERROR:");
+        console.log(tag + ' ERROR:');
         console.log(ex);
     });
 

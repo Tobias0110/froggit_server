@@ -107,6 +107,14 @@ const server = http.createServer((req, res) => {
         console.log('[Froggit] Got data from unknown station with KEY:', parsed_data.PASSKEY);
       }
       else if((needed_values.every(needed_values => Object.hasOwn(parsed_data, needed_values))) && (Object.hasOwn(stations, parsed_data.PASSKEY))) {
+        // The station often sends the same record several times. Drop repeats
+        // (same station + same dateutc) before they reach MQTT, MySQL or APRS.
+        if(stations[parsed_data.PASSKEY].last_dateutc === parsed_data.dateutc) {
+          if(debug) console.log('[Froggit] Duplicate ignored, timestamp:', parsed_data.dateutc, 'KEY:', parsed_data.PASSKEY);
+          return;
+        }
+        stations[parsed_data.PASSKEY].last_dateutc = parsed_data.dateutc;
+
         console.log('[Froggit] Data received with timestamp:', parsed_data.dateutc, 'KEY:', parsed_data.PASSKEY);
 
         // dewpoint must be available for APRS
